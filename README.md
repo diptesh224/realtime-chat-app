@@ -1,90 +1,98 @@
-# Vedaz Chat: open-source assignment
+# Vedaz Chat — Real-Time Messaging App
 
-A small WhatsApp-style chat app that updates in real time. It is built with React, Node, Socket.IO and MongoDB.
-It is the chat part of [Vedaz](https://vedaz.io), made to work on its own: just people chatting.
+A full-stack WhatsApp-style 1:1 real-time chat application built with **React, TypeScript, Node.js, Express, Socket.IO, and MongoDB**. Originally extracted from the open-source [Vedaz](https://vedaz.io) chat base and extended with full end-to-end **Message Reactions** (database schema, atomic updates, REST & Socket.IO APIs, optimistic UI with rollback, and integration tests).
 
-**Your task:** the app works, but a few common chat features are missing on purpose.
-Pick one from [docs/ASSIGNMENTS.md](docs/ASSIGNMENTS.md) and build it fully: server, live events, screen and tests.
+## Key Features
 
-## What already works
+- **Real-Time Messaging & Optimistic UI**
+  - Instant text delivery over Socket.IO with client-generated IDs for deduplication, optimistic rendering, failure detection, and retry support.
+  - Monotonic message status progression (**sending → sent → delivered → read**) synchronized across all connected devices/tabs via user rooms (`user:<id>`).
+- **Live Emoji Message Reactions**
+  - React with `👍`, `❤️`, `😂`, `😮`, `😢`, or `🙏` (one reaction per user per message — add, switch, or toggle off).
+  - Atomic MongoDB aggregation-pipeline updates (`findOneAndUpdate`) prevent duplicate reactions under rapid concurrent clicks across tabs.
+  - Real-time `reactMessage` / `messageReaction` Socket.IO events plus REST endpoints (`PUT` / `DELETE /api/messages/:messageId/reactions`).
+  - Accessible React UI (`ReactionPicker` & `ReactionBadges`) with keyboard navigation (`ArrowLeft` / `ArrowRight` / `Escape`), grouped counts, active-user highlighting, and optimistic updates with rollback on error.
+- **Rich Media & Conversations**
+  - File attachments (images, videos, documents via file picker or clipboard paste) and in-browser voice note recording/playback.
+  - Live chat inbox with newest-first sorting, unread counters, search, typing indicators, online status, day separators, and clickable links.
+  - Responsive layout: split inbox + conversation view on desktop and single-pane navigation on mobile.
+- **Security & Testing**
+  - JWT authentication, `helmet` security headers, rate-limited auth routes, validated uploads, and strict participant ownership checks on every chat and message.
+  - Integration test suite covering auth, messaging, read receipts, reaction concurrency, and access control (`server/tests`).
 
-- Sign up / log in (JWT), find people, one-to-one chats
-- Real-time messages over Socket.IO, with **optimistic send**, **retry** of failed messages, and no duplicates
-- **Ticks**: sending, sent, delivered, read (blue)
-- Chat list with last message, time, **unread badges**, search, newest chat first
-- **Typing…** indicator, **online** status
-- Attachments (photo, video, document: pick, or paste an image) and **voice notes** (record, pause, preview, play with speed control)
-- Clickable links, day separators, grouped bubbles, mobile layout (list or chat, with a back button)
-- Server: ownership checks on every chat and message, rate-limited login, safe uploads, integration tests
+## Tech Stack
 
-## Run it
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, Socket.IO Client, Radix UI, Lucide Icons
+- **Backend:** Node.js (`>=20`), Express, Socket.IO, MongoDB / Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, Multer
+- **Testing & Tooling:** Node built-in test runner (`node --test`), `mongodb-memory-server`, GitHub Actions CI
 
-You need **Node 20 or newer**. Then:
+## Quick Start
+
+### Option 1: Zero-setup In-Memory Mode (Recommended for Demo)
+
+Requires **Node.js 20+**. No external MongoDB installation needed — launches an in-memory MongoDB pre-seeded with demo users and conversations:
 
 ```bash
 npm install
-npm run dev:memory     # no database to install: an in-memory MongoDB, already seeded with demo people
+npm run dev:memory
 ```
 
-Open <http://localhost:5173>. Log in as `asha@example.com` in one window and `ben@example.com` in a private window
-(the password for every demo account is `password123`), and chat between them. You can also sign up with a new account.
+Open **<http://localhost:5173>** in two browser windows (e.g. normal + incognito) and sign in with any seeded demo account (password for all: `password123`):
+- `asha@example.com`
+- `ben@example.com`
+- `chitra@example.com`
+- `dev@example.com`
 
-Data from `dev:memory` disappears when you stop it. To keep it, use a real MongoDB
-(`docker compose up -d`, or your own), copy `server/.env.example` to `server/.env`, and run:
+### Option 2: Persistent MongoDB Setup
+
+Start MongoDB locally (or via Docker Compose), configure environment variables, seed demo data, and launch both servers:
 
 ```bash
-npm run seed           # optional demo data
-npm run dev            # server on :5050, web app on :5173
+docker compose up -d
+cp server/.env.example server/.env   # on Windows PowerShell: copy server/.env.example server/.env
+npm install
+npm run seed                         # optional demo data
+npm run dev                          # server on :5050, client on :5173
 ```
 
-| Command | What it does |
+## Available Scripts
+
+| Command | Description |
 | --- | --- |
-| `npm run dev:memory` | server + web app on an in-memory, seeded database |
-| `npm run dev` | server + web app on the MongoDB from `server/.env` |
-| `npm test` | server integration tests (they start their own in-memory MongoDB) |
-| `npm run typecheck` | TypeScript check of the web app |
-| `npm run build` | production build of the web app |
+| `npm run dev:memory` | Start server + client backed by a seeded in-memory MongoDB |
+| `npm run dev` | Start server (`:5050`) + client (`:5173`) using `server/.env` |
+| `npm run seed` | Seed demo users and sample conversations into MongoDB |
+| `npm test` | Run server integration tests against an isolated in-memory MongoDB |
+| `npm run typecheck` | Run TypeScript type checking (`tsc --noEmit`) for the client |
+| `npm run build` | Build the production client bundle |
 
-## How it is organised
+## Project Structure
 
+```text
+server/
+  src/
+    config/        # Environment and MongoDB connection setup
+    controllers/   # REST controllers (auth, users, chats, messages)
+    middleware/    # JWT auth, safe attachment uploads, error handler
+    models/        # User, Chat (1:1 pairKey), and Message (+ reactions) schemas
+    routes/        # Express /api routes
+    services/      # Message creation, status progression, atomic reactions
+    socket/        # Socket.IO handlers and user:<id> room emitter
+    utils/         # DTOs, chat access guards, HTTP errors
+  tests/           # Integration tests (chat-flow.test.js, reactions.test.js)
+client/
+  src/
+    components/    # ChatList, ConversationView, MessageReactions, composer, media renderers
+    context/       # AuthContext, SocketContext
+    hooks/         # useChatInbox, useConversation (optimistic UI & live events)
+    pages/         # Auth screens and ChatsPage
+    utils/         # Message merging, linkification, formatting
+docs/
+  ARCHITECTURE.md  # Detailed data flow, socket events, and REST endpoint reference
 ```
-server/src
-  models/        User, Chat (exactly two people), Message
-  controllers/   auth, users, chats, messages (REST)
-  services/      messageService: saves a message and delivers it; moves ticks forward
-  socket/        Socket.IO: login by token, one room per user, the events below
-  middleware/    auth, uploads (safe types only), errors
-client/src
-  context/       AuthContext, SocketContext (+ useSocketEvent)
-  hooks/         useChatInbox (the list), useConversation (one open chat)
-  components/    ChatList, ConversationView, MessageBubble, Composer, ...
-  utils/         message merging, link detection, date formatting
-```
 
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before you start. It explains how data flows, the socket events,
-and the rules the code depends on (for example, a message status never goes backwards).
+For full API routes, socket event contracts, and data-flow diagrams, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Hiring assignment
+## License & Attribution
 
-This repo is also used to hire. Here is the short version. The full rules are in [docs/HIRING.md](docs/HIRING.md).
-
-1. Pick one assignment (level A or B) from [docs/ASSIGNMENTS.md](docs/ASSIGNMENTS.md).
-2. Open an issue with the "Take an assignment" template.
-3. **Wait.** Do not start until a maintainer comments "Assigned". Your 24 hours begin at that comment.
-4. Fork this repo and make a branch named `feature/<ID>-<short-name>`, for example `feature/B2-message-reactions`.
-5. Build it, then make sure `npm test`, `npm run typecheck` and `npm run build` all pass.
-6. Open a pull request titled `[<ID>] <Title>`, for example `[B2] Message reactions`.
-7. Send that PR title and link in our **Internshala chat**, so we can match it to you.
-
-Two rules:
-- **Never push to `main`.** Only work on your own branch and open a pull request. Maintainers do the merging.
-- **Never work on an assignment you were not given.** Pull requests for unassigned work are closed.
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for branches, commits and the pull request checklist.
-
-## Credits and licence
-
-The chat screens, components and look (purple theme, Gilroy font, bubbles with tails, composer, voice player) are taken from the Vedaz app;
-only the astrology, wallet, billing and navigation parts were left out. MIT licence, see [LICENSE](LICENSE).
+Licensed under the [MIT License](LICENSE). Built on top of the open-source [Vedaz](https://vedaz.io) chat base, with message reactions and related integration tests implemented by Diptesh Narendra.
